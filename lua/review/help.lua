@@ -33,7 +33,7 @@ function M.lines()
   end
 
   section("Anywhere")
-  global("comment", ":ReviewComment", "New comment on a line or selection; on a comment: open thread")
+  global("comment", ":ReviewComment", "New comment on a line or selection; on a comment: open thread (asks if several)")
   global("thread", ":ReviewThread", "Show the thread under the cursor")
   global("next", ":ReviewNext", "Next comment in this file")
   global("prev", ":ReviewPrev", "Previous comment in this file")

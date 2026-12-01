@@ -7,6 +7,7 @@ M.defaults = {
   export_target = "both", -- "buffer" | "clipboard" | "both"
   show_resolved = false,
   peek = false, -- preview a comment when the cursor rests on it
+  range_bar = true, -- mark every commented line in the sign column, not just the first
   keymaps = {
     comment = "<leader>rc",
     thread = "<leader>rv",

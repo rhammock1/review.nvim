@@ -36,7 +36,7 @@ local BOTTOM = { "", "", "", "│", "╯", "─", "╰", "│" }
 
 local drafts_key
 
-local STATUS = { PENDING = "Draft", POSTED = "Posted", RESPONDED = "Replied", RESOLVED = "Resolved" }
+local STATUS = thread.STATUS
 
 local function valid(win) return win ~= nil and api.nvim_win_is_valid(win) end
 

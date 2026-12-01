@@ -16,6 +16,10 @@ for status, link in pairs(links) do
   vim.api.nvim_set_hl(0, "Review" .. status, { link = link, default = true })
 end
 
+-- Where comments overlap, the bar shows the status that most needs the user.
+-- All stay below the status icons (20) and the open popup's bar (30).
+local BAR_PRIORITY = { RESPONDED = 19, POSTED = 18, PENDING = 17, RESOLVED = 16 }
+
 local function label(c, moved)
   local s = "💬 " .. #c.thread
   local last = c.thread[#c.thread]
@@ -58,6 +62,15 @@ function M.refresh(bufnr, review, toplevel)
       virt_text_pos = "eol",
       priority = 20,
     })
+    if config.options.range_bar then
+      for l = item.loc.start + 1, item.loc.finish do
+        pcall(vim.api.nvim_buf_set_extmark, bufnr, M.ns, l - 1, 0, {
+          sign_text = "▎",
+          sign_hl_group = "Review" .. tostring(c.status),
+          priority = BAR_PRIORITY[c.status] or 15,
+        })
+      end
+    end
   end
 end
 
@@ -81,12 +94,30 @@ function M.starts(bufnr, review, toplevel)
   return out
 end
 
+--- Every visible comment covering a line, by first line, then age.
+---@return { comment: review.Comment, loc: { start: integer, finish: integer, moved: boolean } }[]
+function M.comments_at(bufnr, lnum, review, toplevel)
+  if bufnr == 0 then bufnr = vim.api.nvim_get_current_buf() end
+  local out = {}
+  for i, item in ipairs(located(bufnr, review, toplevel)) do
+    if lnum >= item.loc.start and lnum <= item.loc.finish then
+      item.order = i
+      table.insert(out, item)
+    end
+  end
+  table.sort(out, function(a, b)
+    if a.loc.start ~= b.loc.start then return a.loc.start < b.loc.start end
+    local ac, bc = tostring(a.comment.created_at or ""), tostring(b.comment.created_at or "")
+    if ac ~= bc then return ac < bc end
+    return a.order < b.order
+  end)
+  return out
+end
+
 ---@return review.Comment|nil, { start: integer, finish: integer, moved: boolean }|nil
 function M.comment_at(bufnr, lnum, review, toplevel)
-  if bufnr == 0 then bufnr = vim.api.nvim_get_current_buf() end
-  for _, item in ipairs(located(bufnr, review, toplevel)) do
-    if lnum >= item.loc.start and lnum <= item.loc.finish then return item.comment, item.loc end
-  end
+  local item = M.comments_at(bufnr, lnum, review, toplevel)[1]
+  if item then return item.comment, item.loc end
 end
 
 return M

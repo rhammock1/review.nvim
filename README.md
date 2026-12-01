@@ -52,13 +52,15 @@ Run `:checkhealth review` if something doesn't work.
 | `◆` | RESPONDED | The agent replied. |
 | `✓` | RESOLVED | Done. Hidden unless `show_resolved`. |
 
+Every other line a comment covers gets a `▎` in its status color, so you can see what you've reviewed. Where comments overlap it shows the status that needs you most. It shares the sign column with plugins like gitsigns; set `range_bar = false` to turn it off.
+
 `· moved?` after a comment means its saved snippet is no longer in the buffer, so it's pinned to the stored line. Usually that's because the code was changed to address it.
 
 ## Keymaps and commands
 
 | Key | Command | |
 |---|---|---|
-| `<leader>rc` | `:ReviewComment` (range) | New comment, or open the thread on the current line |
+| `<leader>rc` | `:ReviewComment` (range) | New comment, or open the thread on the current line (asks which when comments overlap; a visual selection always starts a new one) |
 | `<leader>rv` | `:ReviewThread` | Show the thread under the cursor |
 | `]r` / `[r` | `:ReviewNext` / `:ReviewPrev` | Next or previous comment in this file (takes a count) |
 | `<leader>rS` | `:ReviewSuggest` (range) | New comment with a suggestion block of the line or selection |
@@ -90,6 +92,7 @@ require("review").setup({
   post_on_submit = false,     -- true: the save keys post immediately
   export_target = "both",     -- "buffer" | "clipboard" | "both"
   show_resolved = false,
+  range_bar = true,           -- false: mark only a comment's first line, not all of them
   peek = false,               -- true: preview a comment when the cursor rests on it ('updatetime')
   keymaps = { comment = "<leader>rc", thread = "<leader>rv", list = "<leader>rl",
               submit = "<leader>rs", export = "<leader>re", help = "<leader>r?",

@@ -9,6 +9,7 @@ local merge = require("review.merge")
 local model = require("review.model")
 local peek = require("review.peek")
 local store = require("review.store")
+local thread = require("review.thread")
 local watch = require("review.watch")
 
 local M = {}
@@ -110,9 +111,31 @@ function save(s)
   return true
 end
 
-local function comment_under_cursor(s)
+local SNIPPET = 36 -- characters of a comment shown when choosing
+
+--- The comment under the cursor. With several, ask which (optionally offering a
+--- new comment), then call `cb` with it, "new", or nothing when none is here.
+---@param cb fun(choice: review.Comment|"new"|nil)
+local function choose_comment(s, offer_new, cb)
   local lnum = vim.api.nvim_win_get_cursor(0)[1]
-  return marks.comment_at(0, lnum, s.review, s.toplevel)
+  local items = marks.comments_at(0, lnum, s.review, s.toplevel)
+  if #items <= 1 then return cb(items[1] and items[1].comment) end
+  local choices = vim.list_extend({}, items)
+  if offer_new then table.insert(choices, { new = true }) end
+  vim.ui.select(choices, {
+    prompt = "Comments on this line:",
+    format_item = function(item)
+      if item.new then return "New comment on this line" end
+      local c = item.comment
+      local first = vim.split((c.thread[1] or {}).body or "", "\n", { plain = true })[1]
+      if vim.fn.strchars(first) > SNIPPET then first = vim.fn.strcharpart(first, 0, SNIPPET) .. "…" end
+      local sign = config.options.signs[c.status] or ""
+      return string.format("%s%s  L%d-%d  %s", sign ~= "" and sign .. " " or "",
+        thread.STATUS[c.status] or tostring(c.status), item.loc.start, item.loc.finish, first)
+    end,
+  }, function(item)
+    if item then cb(item.new and "new" or item.comment) end
+  end)
 end
 
 --- Don't lose text that can no longer be saved where it was meant to go.
@@ -153,8 +176,14 @@ function M.comment(range)
     return
   end
   if not range then
-    local existing = comment_under_cursor(s)
-    if existing then return open_thread(s, ctx, existing) end
+    local lnum = vim.api.nvim_win_get_cursor(0)[1]
+    local here = marks.comments_at(0, lnum, s.review, s.toplevel)
+    if #here > 0 then
+      return choose_comment(s, true, function(c)
+        if c == "new" then return M.comment({ lnum, lnum }) end
+        if c then open_thread(s, ctx, c) end
+      end)
+    end
   end
   local id -- set once posted: the popup then holds that comment's thread
   float.open_new(ctx, function(body, post)
@@ -191,9 +220,10 @@ end
 function M.thread()
   local s, ctx = current_session()
   if not s or not ctx then return end
-  local c = comment_under_cursor(s)
-  if not c then return notify("no comment here") end
-  open_thread(s, ctx, c)
+  choose_comment(s, false, function(c)
+    if not c then return notify("no comment here") end
+    open_thread(s, ctx, c)
+  end)
 end
 
 function M.submit()
@@ -210,11 +240,14 @@ end
 function M.resolve()
   local s = current_session()
   if not s then return end
+  local function resolve(c)
+    if not c then return notify("no comment here") end
+    model.resolve(c)
+    save(s)
+  end
   local _, id = float.inside()
-  local c = id and model.find(s.review, id) or comment_under_cursor(s)
-  if not c then return notify("no comment here") end
-  model.resolve(c)
-  save(s)
+  if id then return resolve(model.find(s.review, id)) end
+  choose_comment(s, false, resolve)
 end
 
 function M.new()

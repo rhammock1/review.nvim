@@ -89,4 +89,69 @@ describe("marks", function()
     marks.refresh(buf, r)
     assert.falsy(extmarks()[1][4].virt_text[1][1]:find("agent working", 1, true))
   end)
+
+  -- The range bar -------------------------------------------------------------
+
+  local function signs()
+    local out = {}
+    for _, m in ipairs(extmarks()) do
+      if m[4].sign_text then
+        local row = m[2] + 1
+        out[row] = out[row] or {}
+        table.insert(out[row], { vim.trim(m[4].sign_text), m[4].sign_hl_group, m[4].priority })
+      end
+    end
+    return out
+  end
+  -- What Neovim shows on each line: the sign with the highest priority.
+  local function shown()
+    local out = {}
+    for row, list in pairs(signs()) do
+      table.sort(list, function(a, b) return a[3] > b[3] end)
+      out[row] = list[1][1] .. " " .. list[1][2]
+    end
+    return out
+  end
+
+  it("draws a bar down the rest of each comment's lines", function()
+    local r = model.new_review("feat/x", nil, 1)
+    r.comments = { comment("POSTED", 2, 4, "line 2\nline 3\nline 4"), comment("PENDING", 7, 7, "line 7") }
+    marks.refresh(buf, r)
+    assert.same({ [2] = "● ReviewPOSTED", [3] = "▎ ReviewPOSTED", [4] = "▎ ReviewPOSTED", [7] = "◌ ReviewPENDING" }, shown())
+  end)
+
+  it("shows the status that needs you most where comments overlap, and icons over bars", function()
+    local r = model.new_review("feat/x", nil, 1)
+    local a = comment("POSTED", 2, 6, "line 2\nline 3\nline 4\nline 5\nline 6")
+    local b = comment("RESPONDED", 4, 8, "line 4\nline 5\nline 6\nline 7\nline 8")
+    b.id = "c_b"
+    r.comments = { a, b }
+    marks.refresh(buf, r)
+    local s = shown()
+    assert.equals("▎ ReviewPOSTED", s[3])
+    assert.equals("◆ ReviewRESPONDED", s[4])
+    assert.equals("▎ ReviewRESPONDED", s[5])
+    assert.equals("▎ ReviewRESPONDED", s[8])
+  end)
+
+  it("follows moved code, and can be turned off", function()
+    vim.api.nvim_buf_set_lines(buf, 0, 0, false, { "new" })
+    local r = model.new_review("feat/x", nil, 1)
+    r.comments = { comment("POSTED", 2, 3, "line 2\nline 3") }
+    marks.refresh(buf, r)
+    assert.same({ [3] = "● ReviewPOSTED", [4] = "▎ ReviewPOSTED" }, shown())
+    config.setup({ range_bar = false })
+    marks.refresh(buf, r)
+    assert.same({ [3] = "● ReviewPOSTED" }, shown())
+  end)
+
+  it("lists every comment on a line, in order", function()
+    local r = model.new_review("feat/x", nil, 1)
+    local a, b, c = comment("POSTED", 4, 6, "line 4\nline 5\nline 6"), comment("PENDING", 2, 5, "line 2\nline 3\nline 4\nline 5"),
+      comment("RESPONDED", 8, 8, "line 8")
+    b.id, c.id = "c_b", "c_c"
+    r.comments = { a, b, c }
+    assert.same({ "c_b", "c_posted" }, vim.tbl_map(function(i) return i.comment.id end, marks.comments_at(buf, 5, r)))
+    assert.same({}, marks.comments_at(buf, 7, r))
+  end)
 end)

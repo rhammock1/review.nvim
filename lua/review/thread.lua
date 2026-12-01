@@ -11,6 +11,9 @@ for group, link in pairs(links) do
 end
 
 local names = { user = "You", agent = "Agent" }
+
+--- Words for each status, as shown to the user.
+M.STATUS = { PENDING = "Draft", POSTED = "Posted", RESPONDED = "Replied", RESOLVED = "Resolved" }
 local groups = { user = "ReviewYou", agent = "ReviewAgent" }
 
 local function cells(s) return vim.fn.strdisplaywidth(s) end

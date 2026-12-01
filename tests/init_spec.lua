@@ -600,4 +600,78 @@ describe("review (wiring)", function()
     package.loaded["review.context"].current = current
     assert.is_nil(float.state)
   end)
+
+  -- Overlapping comments ------------------------------------------------------
+
+  local function two_overlapping()
+    vim.cmd("2,5ReviewComment")
+    feed("ifirst question that is rather long and goes on<C-p>")
+    float.close()
+    vim.cmd("stopinsert")
+    vim.cmd("4,7ReviewComment")
+    feed("isecond<C-s>")
+    vim.cmd("stopinsert")
+    vim.api.nvim_win_set_cursor(0, { 4, 0 })
+  end
+  local function choosing(pick)
+    local select, offered, prompt = vim.ui.select, nil, nil
+    vim.ui.select = function(items, opts, cb)
+      offered = vim.tbl_map(opts.format_item, items)
+      prompt = opts.prompt
+      cb(pick and items[pick] or nil)
+    end
+    return function()
+      vim.ui.select = select
+      return offered, prompt
+    end
+  end
+
+  it("asks which comment to open when several cover the line", function()
+    two_overlapping()
+    local done = choosing(2)
+    review.comment()
+    local offered = done()
+    assert.same({ "● Posted  L2-5  first question that is rather long a…", "◌ Draft  L4-7  second", "New comment on this line" },
+      offered)
+    assert.equals("second", float.state.comment.thread[1].body)
+  end)
+
+  it("can start a new comment on the line instead, or do nothing", function()
+    two_overlapping()
+    local done = choosing(3)
+    review.comment()
+    done()
+    assert.is_nil(float.state.comment)
+    assert.same({ 4, 4 }, { float.state.ctx.line_start, float.state.ctx.line_end })
+    float.close()
+    done = choosing(nil)
+    review.comment()
+    done()
+    assert.is_nil(float.state)
+  end)
+
+  it("doesn't ask when one comment covers the line", function()
+    two_overlapping()
+    vim.api.nvim_win_set_cursor(0, { 2, 0 })
+    local done = choosing(1)
+    review.comment()
+    local offered = done()
+    assert.is_nil(offered)
+    assert.truthy(float.state.comment.thread[1].body:find("first", 1, true))
+  end)
+
+  it("asks the same way to view or resolve, without the new option", function()
+    two_overlapping()
+    local done = choosing(2)
+    review.thread()
+    local offered = done()
+    assert.equals(2, #offered)
+    assert.equals("second", float.state.comment.thread[1].body)
+    float.close()
+    done = choosing(1)
+    review.resolve()
+    done()
+    assert.equals("RESOLVED", store.read(current_file()).comments[1].status)
+    assert.equals("PENDING", store.read(current_file()).comments[2].status)
+  end)
 end)

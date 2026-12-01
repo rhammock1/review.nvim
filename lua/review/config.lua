@@ -16,6 +16,7 @@ M.defaults = {
     help = "<leader>r?",
     next = "]r",
     prev = "[r",
+    suggest = "<leader>rS",
   },
   float_keymaps = {
     save_insert = { "<C-s>" },
@@ -24,6 +25,7 @@ M.defaults = {
     cancel = { "q", "<Esc>" },
     scroll_up = { "<C-b>" },
     scroll_down = { "<C-f>" },
+    suggest = { "<C-g>s" },
   },
   signs = { PENDING = "◌", POSTED = "●", RESPONDED = "◆", RESOLVED = "✓" },
 }

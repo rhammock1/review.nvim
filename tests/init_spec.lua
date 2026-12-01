@@ -532,4 +532,38 @@ describe("review (wiring)", function()
     assert.truthy(said[1] and said[1]:find("gone.txt", 1, true))
     assert.equals(float.state.thread_win, vim.api.nvim_get_current_win())
   end)
+
+  it("starts a suggestion from a selection or the current line", function()
+    -- Called directly: insert mode only starts once the call returns.
+    local cmd, inserting = vim.cmd, false
+    vim.cmd = function(c) if c == "startinsert!" then inserting = true end return cmd(c) end
+    vim.api.nvim_win_set_cursor(0, { 2, 0 })
+    review.suggest({ 2, 3 })
+    vim.cmd = cmd
+    assert.same({ "```suggestion", "line 2", "line 3", "```" },
+      vim.api.nvim_buf_get_lines(float.state.input_buf, 0, -1, false))
+    assert.same({ 3, 6 }, vim.api.nvim_win_get_cursor(0))
+    assert.is_true(inserting)
+    float.close()
+    -- The same through the visual-mode key.
+    vim.api.nvim_win_set_cursor(0, { 2, 0 })
+    feed("Vj<leader>rS")
+    assert.same({ "```suggestion", "line 2", "line 3", "```" },
+      vim.api.nvim_buf_get_lines(float.state.input_buf, 0, -1, false))
+    feed("<CR>")
+    local c = store.read(current_file()).comments[1]
+    assert.same({ 2, 3, "line 2\nline 3" }, { c.line_start, c.line_end, c.snippet })
+    vim.api.nvim_win_set_cursor(0, { 2, 0 })
+    vim.cmd("ReviewSuggest")
+    assert.same({ "```suggestion", "line 2", "```" }, vim.api.nvim_buf_get_lines(float.state.input_buf, 0, -1, false))
+    float.close()
+  end)
+
+  it("lets you turn the suggestion keys off", function()
+    review.setup({ keymaps = { suggest = false }, float_keymaps = { suggest = {} } })
+    assert.equals("", vim.fn.maparg("<leader>rS", "x"))
+    review.comment()
+    assert.equals("", vim.fn.maparg("<C-g>s", "i"))
+    float.close()
+  end)
 end)

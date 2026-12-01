@@ -460,6 +460,40 @@ function M.update(review)
   show_thread(s, at_bottom(s) and api.nvim_get_current_win() ~= s.thread_win)
 end
 
+--- A ```suggestion block holding the popup's lines, with a fence longer than
+--- any in the code.
+local function suggestion_block(s)
+  local code = api.nvim_buf_get_lines(s.ctx.bufnr, s.ctx.line_start - 1, s.ctx.line_end, false)
+  local longest = 2
+  for _, l in ipairs(code) do
+    local run = l:match("^%s*(`+)")
+    if run then longest = math.max(longest, #run) end
+  end
+  local fence = string.rep("`", longest + 1)
+  local block = { fence .. "suggestion" }
+  vim.list_extend(block, code)
+  table.insert(block, fence)
+  return block
+end
+
+--- Put a suggestion block below the cursor line (in place of it when empty),
+--- with the cursor at the end of the last suggested line.
+function M.insert_suggestion()
+  local s = M.state
+  if not s or not valid(s.input_win) then return end
+  if s.ctx.side == "old" then
+    return vim.notify("review: suggestions only work on the new side of a diff", vim.log.levels.WARN)
+  end
+  if not api.nvim_buf_is_valid(s.ctx.bufnr) then return end
+  local block = suggestion_block(s)
+  local row = api.nvim_win_get_cursor(s.input_win)[1]
+  local empty = vim.trim(api.nvim_buf_get_lines(s.input_buf, row - 1, row, false)[1] or "") == ""
+  local at = empty and row - 1 or row
+  api.nvim_buf_set_lines(s.input_buf, at, empty and row or row, false, block)
+  local last = at + #block - 1
+  api.nvim_win_set_cursor(s.input_win, { last, #block[#block - 1] })
+end
+
 local function scroll(s, dir)
   if not valid(s.thread_win) then return end
   local half = math.max(math.floor(api.nvim_win_get_height(s.thread_win) / 2), 1)
@@ -549,6 +583,7 @@ local function open(ctx, comment, on_submit, initial, opts)
   for _, k in ipairs(km.cancel) do vim.keymap.set("n", k, s.cancel, o) end
   for _, k in ipairs(km.scroll_up) do vim.keymap.set({ "n", "i" }, k, function() scroll(s, -1) end, o) end
   for _, k in ipairs(km.scroll_down) do vim.keymap.set({ "n", "i" }, k, function() scroll(s, 1) end, o) end
+  for _, k in ipairs(km.suggest) do vim.keymap.set({ "n", "i" }, k, M.insert_suggestion, o) end
   -- Neovim's own <C-w>k skips floating windows.
   vim.keymap.set("n", "<C-w>k", function()
     if valid(s.thread_win) then api.nvim_set_current_win(s.thread_win) end

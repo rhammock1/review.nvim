@@ -631,4 +631,46 @@ describe("float", function()
     vim.wait(3000, function() return not thread_text():find("working", 1, true) end, 50)
     assert.falsy(thread_text():find("working", 1, true))
   end)
+
+  -- Suggestions ---------------------------------------------------------------
+
+  local function input_lines() return vim.api.nvim_buf_get_lines(float.state.input_buf, 0, -1, false) end
+
+  it("inserts a suggestion block for the popup's lines from insert or normal mode", function()
+    float.open_new(ctx, submit)
+    feed("iLooks off:<C-g>s")
+    assert.same({ "Looks off:", "```suggestion", "line 2", "line 3", "line 4", "```" }, input_lines())
+    assert.same({ 5, 5 }, vim.api.nvim_win_get_cursor(0))
+    vim.cmd("stopinsert")
+    vim.api.nvim_buf_set_lines(float.state.input_buf, 0, -1, false, { "" })
+    feed("<C-g>s")
+    assert.same({ "```suggestion", "line 2", "line 3", "line 4", "```" }, input_lines())
+  end)
+
+  it("uses a longer fence when the code has one", function()
+    -- Only backticks starting a line can end a block; mid-line ones can't.
+    vim.api.nvim_buf_set_lines(ctx.bufnr, 1, 3, false, { "x = '````'", "```lua" })
+    float.open_new(ctx, submit)
+    feed("<C-g>s")
+    assert.same({ "````suggestion", "x = '````'", "```lua", "line 4", "````" }, input_lines())
+  end)
+
+  it("won't suggest on the old side", function()
+    local old = vim.deepcopy(ctx)
+    old.side = "old"
+    local said, notify = {}, vim.notify
+    vim.notify = function(m) table.insert(said, m) end
+    float.open_new(old, submit)
+    feed("<C-g>s")
+    vim.notify = notify
+    assert.same({ "" }, input_lines())
+    assert.truthy(said[1]:find("new side", 1, true))
+  end)
+
+  it("suggests the commented lines in a thread, where they are now", function()
+    vim.api.nvim_buf_set_lines(ctx.bufnr, 0, 0, false, { "new 1" })
+    float.open_thread(ctx, reply_thread(), submit)
+    feed("<C-g>s")
+    assert.same({ "```suggestion", "line 2", "line 3", "line 4", "```" }, input_lines())
+  end)
 end)

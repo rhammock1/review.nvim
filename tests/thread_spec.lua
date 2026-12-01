@@ -135,4 +135,49 @@ describe("thread.render", function()
   it("doesn't read Windows paths as their last part", function()
     assert.same({}, thread.refs([[see src\x\util.lua:1]]))
   end)
+
+  describe("suggestions", function()
+    local function render(body, snippet)
+      local c = comment({ { id = "1", author = "user", body = body } })
+      c.snippet = snippet
+      return thread.render(c, 20, now)
+    end
+    local function groups(lines, marks)
+      local out = {}
+      for _, m in ipairs(marks) do
+        if m.opts.hl_group == "ReviewAdded" or m.opts.hl_group == "ReviewRemoved" then
+          out[#out + 1] = m.opts.hl_group:sub(7, 7) .. lines[m.row + 1]
+        end
+      end
+      return out
+    end
+
+    it("shows a diff against the commented lines, with shared lines as context", function()
+      local lines, marks = render("Try this:\n```suggestion\nlocal a = 1\nlocal b = 3\nreturn a + b\n```\nok?",
+        "local a = 1\nlocal b = 2\nreturn a + b")
+      assert.same({ " You", " Try this:", " Suggested change", "   local a = 1", " - local b = 2", " + local b = 3",
+        "   return a + b", " ok?" }, lines)
+      assert.same({ "R - local b = 2", "A + local b = 3" }, groups(lines, marks))
+    end)
+
+    it("handles pure additions, deletions and a missing snippet", function()
+      assert.same({ " You", " Suggested change", "   a", " + b", "   c" },
+        (render("```suggestion\na\nb\nc\n```", "a\nc")))
+      assert.same({ " You", " Suggested change", " - a", " - b" }, (render("```suggestion\n```", "a\nb")))
+      assert.same({ " You", " Suggested change", " + x" }, (render("```suggestion\nx\n```", nil)))
+    end)
+
+    it("doesn't wrap code, and leaves other fences and longer fences alone", function()
+      local long = ("word "):rep(10)
+      local lines = render("```suggestion\n" .. long .. "\n```", "x")
+      assert.equals(" + " .. long, lines[#lines])
+      assert.same({ " You", " ```lua", " x", " ```" }, (render("```lua\nx\n```", "y")))
+      assert.same({ " You", " Suggested change", " - a", " + ```", " + b" },
+        (render("````suggestion\n```\nb\n````", "a")))
+    end)
+
+    it("shows an unclosed block as written", function()
+      assert.same({ " You", " ```suggestion", " x" }, (render("```suggestion\nx", "y")))
+    end)
+  end)
 end)

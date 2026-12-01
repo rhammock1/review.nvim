@@ -34,6 +34,7 @@ Run `:checkhealth review` if something doesn't work.
    - `<CR>` (normal) or `<C-s>` (insert) saves it as a **pending** draft. The agent ignores drafts.
    - `<C-p>` **posts** it right away and keeps the popup open as a conversation: replies appear as they arrive, and you can keep posting.
    - `q` / `<Esc>` (normal) cancels. Leaving the popup with text in it, or after posting, keeps it open.
+   - `<leader>rS` on a line or selection starts a comment with a ```` ```suggestion ```` block of that code to edit. In an open popup, `<C-g>s` adds one for the commented lines. The thread shows it as a diff, and the agent applies it as the replacement.
 3. `<leader>rs` posts every pending comment, including draft replies.
 4. In Claude Code, say "watch my review comments". The `review-comments` skill runs `review-watch` and replies to each posted comment.
    While the agent is on a comment, the thread and the line say it's working (if the agent marks it; the included skill does).
@@ -60,6 +61,7 @@ Run `:checkhealth review` if something doesn't work.
 | `<leader>rc` | `:ReviewComment` (range) | New comment, or open the thread on the current line |
 | `<leader>rv` | `:ReviewThread` | Show the thread under the cursor |
 | `]r` / `[r` | `:ReviewNext` / `:ReviewPrev` | Next or previous comment in this file (takes a count) |
+| `<leader>rS` | `:ReviewSuggest` (range) | New comment with a suggestion block of the line or selection |
 | `<leader>rl` | `:ReviewList[!]` | Telescope list (`!` includes resolved) |
 | `<leader>rs` | `:ReviewSubmit` | Post all pending |
 | `<leader>re` | `:ReviewExport` | Markdown to a buffer and/or clipboard |
@@ -91,15 +93,15 @@ require("review").setup({
   peek = false,               -- true: preview a comment when the cursor rests on it ('updatetime')
   keymaps = { comment = "<leader>rc", thread = "<leader>rv", list = "<leader>rl",
               submit = "<leader>rs", export = "<leader>re", help = "<leader>r?",
-              next = "]r", prev = "[r" },  -- false disables
+              next = "]r", prev = "[r", suggest = "<leader>rS" },  -- false disables
   float_keymaps = { save_insert = { "<C-s>" }, save_normal = { "<CR>" },
                     post = { "<C-p>" }, cancel = { "q", "<Esc>" },
-                    scroll_up = { "<C-b>" }, scroll_down = { "<C-f>" } },
+                    scroll_up = { "<C-b>" }, scroll_down = { "<C-f>" }, suggest = { "<C-g>s" } },
   signs = { PENDING = "◌", POSTED = "●", RESPONDED = "◆", RESOLVED = "✓" },
 })
 ```
 
-Colors come from your theme. Override any of these groups: `ReviewYou`, `ReviewAgent`, `ReviewRef`, `ReviewTime`, `ReviewKey`, `ReviewBorder`, `ReviewPENDING`, `ReviewPOSTED`, `ReviewRESPONDED`, `ReviewRESOLVED`.
+Colors come from your theme. Override any of these groups: `ReviewYou`, `ReviewAgent`, `ReviewRef`, `ReviewTime`, `ReviewKey`, `ReviewBorder`, `ReviewAdded`, `ReviewRemoved`, `ReviewPENDING`, `ReviewPOSTED`, `ReviewRESPONDED`, `ReviewRESOLVED`.
 
 ## Agent side
 
@@ -122,6 +124,7 @@ To add an agent, add an entry to `agents` in `lua/review/install.lua`.
 ./run_tests.sh                       # plenary busted suite (headless)
 ./run_tests.sh tests/merge_spec.lua  # one file
 bash tests/review_watch_test.sh      # watcher script
+REVIEW_TEST_DEPS=.deps ./run_tests.sh  # plugins from a folder (see the CI workflow for the pinned commits)
 ```
 
 ## License

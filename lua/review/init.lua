@@ -170,6 +170,19 @@ function M.comment(range)
   end)
 end
 
+--- New comment on the line or range, starting with a suggestion block of it.
+---@param range? {integer, integer}
+function M.suggest(range)
+  local line = vim.api.nvim_win_get_cursor(0)[1]
+  local before = float.state
+  M.comment(range or { line, line })
+  local s = float.state
+  -- Not when we were sent back to an unsent comment instead.
+  if not s or s == before or s.comment then return end
+  float.insert_suggestion()
+  vim.cmd("startinsert!")
+end
+
 function M.thread()
   local s, ctx = current_session()
   if not s or not ctx then return end
@@ -418,6 +431,8 @@ local function set_keymaps()
   end
   map("n", km.comment, function() M.comment() end, "Review: comment / open thread")
   map("x", km.comment, ":<C-u>'<,'>ReviewComment<CR>", "Review: comment on selection")
+  map("n", km.suggest, function() M.suggest() end, "Review: suggest a change to this line")
+  map("x", km.suggest, ":<C-u>'<,'>ReviewSuggest<CR>", "Review: suggest a change to the selection")
   map("n", km.thread, M.thread, "Review: view thread")
   map("n", km.list, function() M.list() end, "Review: list comments")
   map("n", km.submit, M.submit, "Review: post pending comments")
@@ -433,6 +448,9 @@ function M.setup(opts)
   cmd("ReviewComment", function(o)
     M.comment(o.range > 0 and { o.line1, o.line2 } or nil)
   end, { range = true, desc = "Review: comment on line/range" })
+  cmd("ReviewSuggest", function(o)
+    M.suggest(o.range > 0 and { o.line1, o.line2 } or nil)
+  end, { range = true, desc = "Review: suggest a change to the line/range" })
   cmd("ReviewThread", M.thread, {})
   cmd("ReviewList", function(o) M.list(o.bang or nil) end, { bang = true })
   cmd("ReviewSubmit", M.submit, {})

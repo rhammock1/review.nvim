@@ -37,6 +37,7 @@ function M.lines()
   global("thread", ":ReviewThread", "Show the thread under the cursor")
   global("next", ":ReviewNext", "Next comment in this file")
   global("prev", ":ReviewPrev", "Previous comment in this file")
+  global("suggest", ":ReviewSuggest", "Suggest a change to the line or selection")
   global("list", ":ReviewList[!]", "List comments in Telescope (! = incl. resolved)")
   global("submit", ":ReviewSubmit", "Post all pending comments/replies to the agent")
   global("export", ":ReviewExport", "Export review as Markdown")
@@ -50,6 +51,7 @@ function M.lines()
     { keys(fk.post), "Post now (agent picks it up) and stay open" },
     { keys(fk.cancel, "normal"), "Close (asks before discarding text)" },
     { join(keys(fk.scroll_up), keys(fk.scroll_down)), "Scroll the thread" },
+    { keys(fk.suggest), "Add a suggestion block of the commented lines" },
     { "<C-w>k  <C-w>j", "Move to the thread / back to the reply box" },
     { "gf  <CR> (thread)", "Open the file:line under the cursor" },
   }

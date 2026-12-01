@@ -4,6 +4,7 @@ local M = {}
 local links = {
   ReviewYou = "Function", ReviewAgent = "DiagnosticOk", ReviewRef = "Directory",
   ReviewTime = "Comment", ReviewKey = "Special", ReviewBorder = "FloatBorder",
+  ReviewAdded = "Added", ReviewRemoved = "Removed",
 }
 for group, link in pairs(links) do
   vim.api.nvim_set_hl(0, group, { link = link, default = true })
@@ -159,6 +160,58 @@ local function mark_refs(line, row, marks)
   end
 end
 
+--- Lines of a suggestion as a diff against the commented code: shared lines at
+--- either end as context, then what goes and what comes.
+local function suggestion_lines(old, new, lines, marks)
+  local head = 0
+  while head < #old and head < #new and old[head + 1] == new[head + 1] do head = head + 1 end
+  local tail = 0
+  while tail < #old - head and tail < #new - head and old[#old - tail] == new[#new - tail] do tail = tail + 1 end
+  local function add(prefix, text, group)
+    table.insert(lines, " " .. prefix .. " " .. text)
+    if group then
+      table.insert(marks, { row = #lines - 1, col = 0, opts = { end_col = #lines[#lines], hl_group = group, priority = 200 } })
+    end
+  end
+  table.insert(lines, " Suggested change")
+  table.insert(marks, { row = #lines - 1, col = 1, opts = { end_col = #lines[#lines], hl_group = "ReviewTime", priority = 200 } })
+  for i = 1, head do add(" ", old[i]) end
+  for i = head + 1, #old - tail do add("-", old[i], "ReviewRemoved") end
+  for i = head + 1, #new - tail do add("+", new[i], "ReviewAdded") end
+  for i = #new - tail + 1, #new do add(" ", new[i]) end
+end
+
+--- Split a message body into prose and closed ```suggestion blocks.
+---@return { text?: string, suggestion?: string[] }[]
+local function sections(body)
+  local out, prose, i = {}, {}, 1
+  local src = vim.split((body:gsub("\r", "")), "\n", { plain = true })
+  local function flush()
+    if #prose > 0 then table.insert(out, { text = table.concat(prose, "\n") }) end
+    prose = {}
+  end
+  while i <= #src do
+    local fence = src[i]:match("^%s*(```+)suggestion%s*$")
+    local close
+    if fence then
+      for j = i + 1, #src do
+        local f = src[j]:match("^%s*(```+)%s*$")
+        if f and #f >= #fence then close = j break end
+      end
+    end
+    if close then
+      flush()
+      table.insert(out, { suggestion = vim.list_slice(src, i + 1, close - 1) })
+      i = close + 1
+    else
+      table.insert(prose, src[i])
+      i = i + 1
+    end
+  end
+  flush()
+  return out
+end
+
 --- Display lines for a thread, with one space of padding on each side.
 ---@param comment review.Comment
 ---@param width integer
@@ -178,9 +231,16 @@ function M.render(comment, width, now)
       table.insert(marks, { row = #lines - 1, col = 0,
         opts = { virt_text = { { age .. " ", "ReviewTime" } }, virt_text_pos = "right_align" } })
     end
-    for _, l in ipairs(M.wrap(M.body(m), math.max(width - 2, 1))) do
-      table.insert(lines, l == "" and "" or " " .. l)
-      mark_refs(lines[#lines], #lines - 1, marks)
+    for _, part in ipairs(sections(M.body(m))) do
+      if part.suggestion then
+        local old = type(comment.snippet) == "string" and vim.split(comment.snippet, "\n", { plain = true }) or {}
+        suggestion_lines(old, part.suggestion, lines, marks)
+      else
+        for _, l in ipairs(M.wrap(part.text, math.max(width - 2, 1))) do
+          table.insert(lines, l == "" and "" or " " .. l)
+          mark_refs(lines[#lines], #lines - 1, marks)
+        end
+      end
     end
   end
   if M.working(comment, now) then

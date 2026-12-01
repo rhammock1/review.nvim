@@ -56,7 +56,7 @@ If the user asks for a one-off pass ("answer my review comments"), skip the watc
 - **Work out the intent from the wording.** There's no type field.
   - **Question:** answer it directly and concisely. Cite file:line where it helps.
   - **Change request:** make the change in the working tree. Don't commit unless the user asked you to. Then reply with what you changed and where. The diffview `--imply-local` right side shows your edit live.
-  - **Suggestion:** a ```` ```suggestion ```` block (the fence may be longer) is the exact replacement for the comment's lines (`line_start`–`line_end`, found by `snippet`). Replace those lines with the block's contents, verbatim, unless the message asks for something else. If the code there no longer matches the snippet, don't guess: say so in the reply. Text around the block explains it.
+  - **Suggestion:** a ```` ```suggestion ```` block (the fence may be longer) is the exact replacement for the comment's lines. Find those lines by `snippet` (`line_start`/`line_end` are only a hint), and replace them with the block's contents verbatim, unless the message asks for something else. An empty block means delete them. If the snippet isn't in the file any more, or appears more than once, change nothing and say so in the reply. If a message has several blocks, ask which to apply. Text around a block explains it.
   - **Ambiguous:** ask a short clarifying question in the reply rather than guessing.
 - **Keep replies short and plain.** The user reads them in a small float next to the code.
 

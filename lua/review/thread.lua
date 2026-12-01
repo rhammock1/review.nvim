@@ -173,7 +173,7 @@ local function suggestion_lines(old, new, lines, marks)
       table.insert(marks, { row = #lines - 1, col = 0, opts = { end_col = #lines[#lines], hl_group = group, priority = 200 } })
     end
   end
-  table.insert(lines, " Suggested change")
+  table.insert(lines, " Suggested change" .. (vim.deep_equal(old, new) and " (no change)" or ""))
   table.insert(marks, { row = #lines - 1, col = 1, opts = { end_col = #lines[#lines], hl_group = "ReviewTime", priority = 200 } })
   for i = 1, head do add(" ", old[i]) end
   for i = head + 1, #old - tail do add("-", old[i], "ReviewRemoved") end
@@ -233,7 +233,8 @@ function M.render(comment, width, now)
     end
     for _, part in ipairs(sections(M.body(m))) do
       if part.suggestion then
-        local old = type(comment.snippet) == "string" and vim.split(comment.snippet, "\n", { plain = true }) or {}
+        local old = type(comment.snippet) == "string"
+          and vim.split((comment.snippet:gsub("\r", "")), "\n", { plain = true }) or {}
         suggestion_lines(old, part.suggestion, lines, marks)
       else
         for _, l in ipairs(M.wrap(part.text, math.max(width - 2, 1))) do

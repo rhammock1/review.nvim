@@ -15,7 +15,7 @@ fi
 # A spec file that times out just stops; every file must report a result.
 started=$(grep -c "^Testing:" <<<"$(sed 's/\x1b\[[0-9;]*m//g' <<<"$out")")
 finished=$(grep -c "^Success:" <<<"$(sed 's/\x1b\[[0-9;]*m//g' <<<"$out")")
-if [ "$started" != "$finished" ]; then
+if [ "$started" = 0 ] || [ "$started" != "$finished" ]; then
   echo "Only $finished of $started spec files finished (one timed out or crashed)." >&2
   exit 1
 fi

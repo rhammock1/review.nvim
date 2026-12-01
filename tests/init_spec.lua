@@ -560,10 +560,44 @@ describe("review (wiring)", function()
   end)
 
   it("lets you turn the suggestion keys off", function()
+    assert.truthy(vim.fn.maparg("<leader>rS", "x") ~= "")
     review.setup({ keymaps = { suggest = false }, float_keymaps = { suggest = {} } })
     assert.equals("", vim.fn.maparg("<leader>rS", "x"))
     review.comment()
     assert.equals("", vim.fn.maparg("<C-g>s", "i"))
     float.close()
+  end)
+
+  it("doesn't add a second block to a restored suggestion", function()
+    local drafts = require("review.drafts")
+    drafts.dir = vim.fn.tempname()
+    review.suggest({ 2, 2 })
+    vim.api.nvim_exec_autocmds("TextChanged", { buffer = float.state.input_buf })
+    drafts.flush()
+    assert.equals(1, #vim.fn.glob(drafts.dir .. "/*.json", false, true))
+    local s = float.state
+    float.state = nil
+    pcall(vim.api.nvim_del_augroup_by_id, s.augroup)
+    pcall(vim.api.nvim_win_close, s.input_win, true)
+    review.suggest({ 2, 2 })
+    assert.same({ "```suggestion", "line 2", "```" }, vim.api.nvim_buf_get_lines(float.state.input_buf, 0, -1, false))
+  end)
+
+  it("takes a count, and won't open a popup on the old side", function()
+    vim.api.nvim_win_set_cursor(0, { 2, 0 })
+    feed("3<leader>rS")
+    assert.same({ "```suggestion", "line 2", "line 3", "line 4", "```" },
+      vim.api.nvim_buf_get_lines(float.state.input_buf, 0, -1, false))
+    vim.api.nvim_buf_set_lines(float.state.input_buf, 0, -1, false, { "" })
+    float.close()
+    local current = require("review.context").current
+    package.loaded["review.context"].current = function(...)
+      local c = current(...)
+      if c then c.side = "old" end
+      return c
+    end
+    review.suggest({ 2, 2 })
+    package.loaded["review.context"].current = current
+    assert.is_nil(float.state)
   end)
 end)

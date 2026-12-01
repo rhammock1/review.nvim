@@ -174,11 +174,16 @@ end
 ---@param range? {integer, integer}
 function M.suggest(range)
   local line = vim.api.nvim_win_get_cursor(0)[1]
+  range = range or { line, math.min(line + vim.v.count1 - 1, vim.api.nvim_buf_line_count(0)) }
+  local ctx = context.current(range)
+  if ctx and ctx.side == "old" then
+    return notify("suggestions only work on the new side of a diff", vim.log.levels.WARN)
+  end
   local before = float.state
-  M.comment(range or { line, line })
+  M.comment(range)
   local s = float.state
-  -- Not when we were sent back to an unsent comment instead.
-  if not s or s == before or s.comment then return end
+  -- Not when we were sent back to an unsent comment, or brought one back.
+  if not s or s == before or s.comment or s.restored then return end
   float.insert_suggestion()
   vim.cmd("startinsert!")
 end

@@ -180,4 +180,14 @@ describe("thread.render", function()
       assert.same({ " You", " ```suggestion", " x" }, (render("```suggestion\nx", "y")))
     end)
   end)
+
+  it("says when a suggestion changes nothing, and ignores carriage returns in the snippet", function()
+    local function render(body, snippet)
+      local c = comment({ { id = "1", author = "user", body = body } })
+      c.snippet = snippet
+      return (thread.render(c, 20, now))
+    end
+    assert.same({ " You", " Suggested change (no change)", "   a" }, render("```suggestion\na\n```", "a"))
+    assert.same({ " You", " Suggested change", "   a", " - b", " + c" }, render("```suggestion\na\nc\n```", "a\r\nb\r"))
+  end)
 end)

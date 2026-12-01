@@ -673,4 +673,13 @@ describe("float", function()
     feed("<C-g>s")
     assert.same({ "```suggestion", "line 2", "line 3", "line 4", "```" }, input_lines())
   end)
+
+  it("adds a block after the one the cursor is in, never inside it", function()
+    vim.api.nvim_buf_set_lines(ctx.bufnr, 3, 4, false, { "" })
+    float.open_new(ctx, submit)
+    feed("<C-g>s")
+    feed("<C-g>s")
+    assert.same({ "```suggestion", "line 2", "line 3", "", "```",
+      "```suggestion", "line 2", "line 3", "", "```" }, input_lines())
+  end)
 end)

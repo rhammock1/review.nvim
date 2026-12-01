@@ -20,6 +20,7 @@ local M = {}
 ---@field width? integer
 ---@field above? boolean
 ---@field draft_key string where unsent text is kept between sessions
+---@field restored? boolean the reply box started with text kept from before
 ---@field keep_draft? boolean the popup was closed by something else; keep the copy
 ---@type review.Popup|nil
 M.state = nil
@@ -486,10 +487,28 @@ function M.insert_suggestion()
   end
   if not api.nvim_buf_is_valid(s.ctx.bufnr) then return end
   local block = suggestion_block(s)
+  local text = api.nvim_buf_get_lines(s.input_buf, 0, -1, false)
   local row = api.nvim_win_get_cursor(s.input_win)[1]
-  local empty = vim.trim(api.nvim_buf_get_lines(s.input_buf, row - 1, row, false)[1] or "") == ""
+  -- Inside a fenced block, go after it: a block in a block would become code.
+  local open_at, fence
+  for i = 1, row do
+    local f = text[i]:match("^%s*(```+)")
+    if fence then
+      if f and #f >= #fence and vim.trim(text[i]) == f and i < row then fence = nil end
+    elseif f then
+      open_at, fence = i, f
+    end
+  end
+  if fence then
+    row = #text
+    for i = open_at + 1, #text do
+      local f = text[i]:match("^%s*(```+)%s*$")
+      if f and #f >= #fence then row = i break end
+    end
+  end
+  local empty = not fence and vim.trim(text[row] or "") == ""
   local at = empty and row - 1 or row
-  api.nvim_buf_set_lines(s.input_buf, at, empty and row or row, false, block)
+  api.nvim_buf_set_lines(s.input_buf, at, empty and row or at, false, block)
   local last = at + #block - 1
   api.nvim_win_set_cursor(s.input_win, { last, #block[#block - 1] })
 end
@@ -571,7 +590,10 @@ local function open(ctx, comment, on_submit, initial, opts)
   if text and text ~= "" then
     api.nvim_buf_set_lines(s.input_buf, 0, -1, false, vim.split(text, "\n", { plain = true }))
   end
-  if restored then vim.notify("review: restored text you hadn't sent") end
+  if restored then
+    s.restored = true
+    vim.notify("review: restored text you hadn't sent")
+  end
   s.input_win = open_win(s, s.input_buf, true, FULL)
   M.win_options(s.input_win, { statuscolumn = " " }) -- lines the text up with the thread
 

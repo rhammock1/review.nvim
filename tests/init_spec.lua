@@ -674,4 +674,99 @@ describe("review (wiring)", function()
     assert.equals("RESOLVED", store.read(current_file()).comments[1].status)
     assert.equals("PENDING", store.read(current_file()).comments[2].status)
   end)
+
+  it("resolves the comment chosen even if the file reloaded meanwhile", function()
+    two_overlapping()
+    local select = vim.ui.select
+    local pick
+    vim.ui.select = function(items, _, cb) pick = function() cb(items[1]) end end
+    review.resolve()
+    local path = current_file()
+    local r = store.read(path)
+    table.insert(r.comments[1].thread, { id = "m_late", author = "agent", body = "late", at = "2999-01-01T00:00:00Z" })
+    vim.wait(20)
+    h.write(path, vim.json.encode(r))
+    vim.wait(1500, function() return #review._session(repo).review.comments[1].thread == 2 end, 20)
+    pick()
+    vim.ui.select = select
+    assert.equals("RESOLVED", store.read(path).comments[1].status)
+  end)
+
+  it("shows an empty first message clearly when choosing", function()
+    two_overlapping()
+    review._session(repo).review.comments[2].thread[1].body = "\nsecond line"
+    local done = choosing(nil)
+    review.comment()
+    local offered = done()
+    assert.equals("◌ Draft  L4-7  (no text)", offered[2])
+  end)
+
+  -- Editing from the popup -----------------------------------------------------
+
+  local function input() return vim.api.nvim_buf_get_lines(float.state.input_buf, 0, -1, false) end
+
+  it("<C-e> edits a pending comment from its popup", function()
+    vim.api.nvim_win_set_cursor(0, { 3, 0 })
+    review.comment()
+    feed("ifirst<Esc><CR>")
+    review.comment()
+    vim.cmd("stopinsert")
+    feed("<C-e>")
+    assert.same({ "first" }, input())
+    assert.truthy(table.concat(vim.tbl_map(function(c) return c[1] end, vim.api.nvim_win_get_config(float.state.thread_win).footer)):find("Edit", 1, true))
+    vim.api.nvim_buf_set_lines(float.state.input_buf, 0, -1, false, { "first, fixed" })
+    feed("<CR>")
+    local c = store.read(current_file()).comments[1]
+    assert.same({ 1, "first, fixed", "PENDING" }, { #c.thread, c.thread[1].body, c.status })
+    assert.is_nil(float.state)
+  end)
+
+  it("<C-p> while editing saves and posts, and stays open", function()
+    vim.api.nvim_win_set_cursor(0, { 3, 0 })
+    review.comment()
+    feed("ifirst<Esc><CR>")
+    review.comment()
+    feed("i<C-e><End>!<C-p>")
+    local c = store.read(current_file()).comments[1]
+    assert.same({ 1, "first!", "POSTED" }, { #c.thread, c.thread[1].body, c.status })
+    assert.truthy(float.state and float.state.thread_win)
+    assert.same({ "" }, input())
+  end)
+
+  it("<C-e> edits a draft reply on a posted comment, and refuses posted text", function()
+    vim.api.nvim_win_set_cursor(0, { 3, 0 })
+    review.comment()
+    feed("ifirst<C-p>")
+    vim.cmd("stopinsert")
+    local said, notify = {}, vim.notify
+    vim.notify = function(m) table.insert(said, m) end
+    feed("<C-e>")
+    vim.notify = notify
+    assert.same({ "" }, input())
+    assert.truthy(said[1]:find("can't be edited", 1, true))
+    feed("idraft reply<Esc><CR>")
+    review.comment()
+    vim.cmd("stopinsert")
+    feed("<C-e>")
+    assert.same({ "draft reply" }, input())
+    vim.api.nvim_buf_set_lines(float.state.input_buf, 0, -1, false, { "better reply" })
+    feed("<CR>")
+    local c = store.read(current_file()).comments[1]
+    assert.same({ 2, "better reply", true }, { #c.thread, c.thread[2].body, c.thread[2].draft })
+  end)
+
+  it("<C-e> won't overwrite text you've typed", function()
+    vim.api.nvim_win_set_cursor(0, { 3, 0 })
+    review.comment()
+    feed("ifirst<Esc><CR>")
+    review.comment()
+    vim.cmd("stopinsert")
+    vim.api.nvim_buf_set_lines(float.state.input_buf, 0, -1, false, { "typed" })
+    local said, notify = {}, vim.notify
+    vim.notify = function(m) table.insert(said, m) end
+    feed("<C-e>")
+    vim.notify = notify
+    assert.same({ "typed" }, input())
+    assert.truthy(said[1]:find("first", 1, true))
+  end)
 end)

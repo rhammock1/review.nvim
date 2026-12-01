@@ -154,4 +154,13 @@ describe("marks", function()
     assert.same({ "c_b", "c_posted" }, vim.tbl_map(function(i) return i.comment.id end, marks.comments_at(buf, 5, r)))
     assert.same({}, marks.comments_at(buf, 7, r))
   end)
+
+  it("peeks the narrowest comment on a line", function()
+    local r = model.new_review("feat/x", nil, 1)
+    local wide = comment("POSTED", 1, 10, nil)
+    wide.snippet = table.concat(vim.api.nvim_buf_get_lines(buf, 0, 10, false), "\n")
+    local narrow = comment("PENDING", 4, 5, "line 4\nline 5")
+    r.comments = { wide, narrow }
+    assert.equals("c_pending", marks.comment_at(buf, 4, r).id)
+  end)
 end)

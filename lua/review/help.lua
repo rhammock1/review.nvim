@@ -52,6 +52,7 @@ function M.lines()
     { keys(fk.cancel, "normal"), "Close (asks before discarding text)" },
     { join(keys(fk.scroll_up), keys(fk.scroll_down)), "Scroll the thread" },
     { keys(fk.suggest), "Add a suggestion block of the commented lines" },
+    { keys(fk.edit), "Edit the pending comment or draft reply" },
     { "<C-w>k  <C-w>j", "Move to the thread / back to the reply box" },
     { "gf  <CR> (thread)", "Open the file:line under the cursor" },
   }

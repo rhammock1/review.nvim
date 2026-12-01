@@ -27,6 +27,7 @@ M.defaults = {
     scroll_up = { "<C-b>" },
     scroll_down = { "<C-f>" },
     suggest = { "<C-g>s" },
+    edit = { "<C-e>" },
   },
   signs = { PENDING = "◌", POSTED = "●", RESPONDED = "◆", RESOLVED = "✓" },
 }

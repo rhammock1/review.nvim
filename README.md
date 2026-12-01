@@ -34,6 +34,7 @@ Run `:checkhealth review` if something doesn't work.
    - `<CR>` (normal) or `<C-s>` (insert) saves it as a **pending** draft. The agent ignores drafts.
    - `<C-p>` **posts** it right away and keeps the popup open as a conversation: replies appear as they arrive, and you can keep posting.
    - `q` / `<Esc>` (normal) cancels. Leaving the popup with text in it, or after posting, keeps it open.
+   - `<C-e>` in a popup loads the pending comment (or an unsent draft reply) into the box to edit; `<CR>` saves it, `<C-p>` saves and posts.
    - `<leader>rS` on a line or selection starts a comment with a ```` ```suggestion ```` block of that code to edit. In an open popup, `<C-g>s` adds one for the commented lines. The thread shows it as a diff, and the agent applies it as the replacement.
 3. `<leader>rs` posts every pending comment, including draft replies.
 4. In Claude Code, say "watch my review comments". The `review-comments` skill runs `review-watch` and replies to each posted comment.
@@ -52,7 +53,7 @@ Run `:checkhealth review` if something doesn't work.
 | `◆` | RESPONDED | The agent replied. |
 | `✓` | RESOLVED | Done. Hidden unless `show_resolved`. |
 
-Every other line a comment covers gets a `▎` in its status color, so you can see what you've reviewed. Where comments overlap it shows the status that needs you most. It shares the sign column with plugins like gitsigns; set `range_bar = false` to turn it off.
+Every line after the first that a comment covers gets a `▎` in its status color, so you can see what you've reviewed. Where comments overlap it shows the status that needs you most. It shares the sign column with plugins like gitsigns (use `signcolumn=auto:2` to see both), and with `signcolumn=number` it takes the place of those line numbers; set `range_bar = false` to turn it off.
 
 `· moved?` after a comment means its saved snippet is no longer in the buffer, so it's pinned to the stored line. Usually that's because the code was changed to address it.
 
@@ -99,7 +100,7 @@ require("review").setup({
               next = "]r", prev = "[r", suggest = "<leader>rS" },  -- false disables
   float_keymaps = { save_insert = { "<C-s>" }, save_normal = { "<CR>" },
                     post = { "<C-p>" }, cancel = { "q", "<Esc>" },
-                    scroll_up = { "<C-b>" }, scroll_down = { "<C-f>" }, suggest = { "<C-g>s" } },
+                    scroll_up = { "<C-b>" }, scroll_down = { "<C-f>" }, suggest = { "<C-g>s" }, edit = { "<C-e>" } },
   signs = { PENDING = "◌", POSTED = "●", RESPONDED = "◆", RESOLVED = "✓" },
 })
 ```

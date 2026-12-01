@@ -128,6 +128,7 @@ local function choose_comment(s, offer_new, cb)
       if item.new then return "New comment on this line" end
       local c = item.comment
       local first = vim.split((c.thread[1] or {}).body or "", "\n", { plain = true })[1]
+      if vim.trim(first) == "" then first = "(no text)" end
       if vim.fn.strchars(first) > SNIPPET then first = vim.fn.strcharpart(first, 0, SNIPPET) .. "…" end
       local sign = config.options.signs[c.status] or ""
       return string.format("%s%s  L%d-%d  %s", sign ~= "" and sign .. " " or "",
@@ -161,8 +162,24 @@ local function reply(s, id, body, post)
   return post and model.find(s.review, id) or nil
 end
 
+--- Change one of the user's messages (a pending comment or a draft reply).
+--- Returns the comment when it was also posted, so its thread stays open.
+local function edit(s, id, message_id, body, post)
+  s = current(s)
+  local found = model.find(s.review, id)
+  if not found or found.deleted then return keep_text(body, "that comment is gone") end
+  if not model.edit_message(found, message_id, body) then
+    return keep_text(body, "that message was already posted")
+  end
+  if post then model.post(found) end
+  save(s)
+  return post and model.find(s.review, id) or nil
+end
+
 local function open_thread(s, ctx, c)
-  float.open_thread(ctx, c, function(body, post) return reply(s, c.id, body, post) end)
+  float.open_thread(ctx, c, function(body, post) return reply(s, c.id, body, post) end, {
+    edit = function(message_id, body, post) return edit(s, c.id, message_id, body, post) end,
+  })
 end
 
 --- New comment on the line/range, or the existing thread when the cursor
@@ -196,7 +213,10 @@ function M.comment(range)
     if not post then return end
     id = c.id
     return model.find(s.review, id)
-  end)
+  end, nil, {
+    -- Once posted, the popup holds the comment's thread, which can be edited too.
+    edit = function(message_id, body, post) return id and edit(s, id, message_id, body, post) end,
+  })
 end
 
 --- New comment on the line or range, starting with a suggestion block of it.
@@ -242,6 +262,10 @@ function M.resolve()
   if not s then return end
   local function resolve(c)
     if not c then return notify("no comment here") end
+    -- The file may have reloaded while the user was choosing.
+    s = current(s)
+    c = model.find(s.review, c.id)
+    if not c then return notify("that comment is gone") end
     model.resolve(c)
     save(s)
   end

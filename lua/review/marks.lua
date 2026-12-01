@@ -114,10 +114,14 @@ function M.comments_at(bufnr, lnum, review, toplevel)
   return out
 end
 
+--- The narrowest comment covering a line (the most specific one).
 ---@return review.Comment|nil, { start: integer, finish: integer, moved: boolean }|nil
 function M.comment_at(bufnr, lnum, review, toplevel)
-  local item = M.comments_at(bufnr, lnum, review, toplevel)[1]
-  if item then return item.comment, item.loc end
+  local best
+  for _, item in ipairs(M.comments_at(bufnr, lnum, review, toplevel)) do
+    if not best or item.loc.finish - item.loc.start < best.loc.finish - best.loc.start then best = item end
+  end
+  if best then return best.comment, best.loc end
 end
 
 return M

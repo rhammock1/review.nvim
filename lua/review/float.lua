@@ -20,6 +20,8 @@ local M = {}
 ---@field width? integer
 ---@field above? boolean
 ---@field draft_key string where unsent text is kept between sessions
+---@field editing? string id of the message the reply box is editing
+---@field on_edit? fun(message_id: string, body: string, post: boolean): review.Comment|nil
 ---@field restored? boolean the reply box started with text kept from before
 ---@field keep_draft? boolean the popup was closed by something else; keep the copy
 ---@type review.Popup|nil
@@ -198,7 +200,7 @@ local function divider(s)
     end
     table.insert(rights, { { text, "ReviewTime" } })
   end
-  return frame(s.width, { { " Reply ", "ReviewYou" } }, rights)
+  return frame(s.width, { { s.editing and " Edit " or " Reply ", "ReviewYou" } }, rights)
 end
 
 -- Layout ---------------------------------------------------------------------
@@ -528,6 +530,31 @@ drafts_key = function(ctx, comment, key)
   return tostring(ctx.toplevel) .. "\n" .. where
 end
 
+--- Load the comment's editable message (the pending comment, or a draft reply)
+--- into the reply box.
+local function start_edit(s)
+  if not s.comment or not s.on_edit then
+    return vim.notify("review: nothing to edit yet; this comment hasn't been saved")
+  end
+  local target
+  for i = #s.comment.thread, 1, -1 do
+    local m = s.comment.thread[i]
+    if m.author == "user" and (s.comment.status == "PENDING" or m.draft) then target = m break end
+  end
+  if not target then return vim.notify("review: posted messages can't be edited") end
+  if has_draft(s) then
+    return vim.notify("review: save or clear what you've typed first", vim.log.levels.WARN)
+  end
+  local body = thread.body(target)
+  s.editing, s.initial = target.id, vim.trim(body)
+  s.draft_key = drafts_key(s.ctx, nil, "edit " .. s.comment.id .. " " .. target.id)
+  local lines = vim.split(body, "\n", { plain = true })
+  api.nvim_buf_set_lines(s.input_buf, 0, -1, false, lines)
+  api.nvim_win_set_cursor(s.input_win, { #lines, #lines[#lines] })
+  draw_placeholder(s)
+  apply_layout(s)
+end
+
 local function open(ctx, comment, on_submit, initial, opts)
   local prev = M.state
   if prev and comment and prev.comment and prev.comment.id == comment.id and valid(prev.input_win) then
@@ -549,6 +576,7 @@ local function open(ctx, comment, on_submit, initial, opts)
     comment = comment and vim.deepcopy(comment) or nil,
     augroup = api.nvim_create_augroup("review_float", { clear = true }),
     initial = vim.trim(initial or ""),
+    on_edit = opts and opts.edit,
     width = width_for(ctx),
   }
   M.state = s
@@ -560,13 +588,19 @@ local function open(ctx, comment, on_submit, initial, opts)
       return
     end
     drafts.clear(s.draft_key)
+    local editing = s.editing
+    local function send(p)
+      if editing then return s.on_edit(editing, body, p) end
+      return on_submit(body, p)
+    end
     if not post then
       M.close()
-      on_submit(body, false)
+      send(false)
       return
     end
     -- Posting keeps the popup open as a conversation.
-    local posted = on_submit(body, true)
+    local posted = send(true)
+    s.editing = nil
     if M.state ~= s then return end
     if not posted or not valid(s.input_win) or not valid(s.ctx.winid) then return M.close() end
     s.comment, s.initial, s.pinned = vim.deepcopy(posted), "", true
@@ -577,7 +611,7 @@ local function open(ctx, comment, on_submit, initial, opts)
   end
 
   function s.cancel()
-    if body_of(s.input_buf) ~= "" and vim.fn.confirm("Discard comment?", "&Yes\n&No", 2) ~= 1 then
+    if has_draft(s) and vim.fn.confirm("Discard comment?", "&Yes\n&No", 2) ~= 1 then
       return
     end
     M.close()
@@ -606,6 +640,7 @@ local function open(ctx, comment, on_submit, initial, opts)
   for _, k in ipairs(km.scroll_up) do vim.keymap.set({ "n", "i" }, k, function() scroll(s, -1) end, o) end
   for _, k in ipairs(km.scroll_down) do vim.keymap.set({ "n", "i" }, k, function() scroll(s, 1) end, o) end
   for _, k in ipairs(km.suggest) do vim.keymap.set({ "n", "i" }, k, M.insert_suggestion, o) end
+  for _, k in ipairs(km.edit) do vim.keymap.set({ "n", "i" }, k, function() start_edit(s) end, o) end
   -- Neovim's own <C-w>k skips floating windows.
   vim.keymap.set("n", "<C-w>k", function()
     if valid(s.thread_win) then api.nvim_set_current_win(s.thread_win) end
@@ -675,8 +710,9 @@ end
 ---@param ctx review.Ctx
 ---@param comment review.Comment
 ---@param on_submit fun(body: string, post: boolean): review.Comment|nil the posted comment, to keep it open
-function M.open_thread(ctx, comment, on_submit)
-  open(ctx, comment, on_submit, nil)
+---@param opts? { edit?: fun(message_id: string, body: string, post: boolean): review.Comment|nil }
+function M.open_thread(ctx, comment, on_submit, opts)
+  open(ctx, comment, on_submit, nil, opts)
 end
 
 return M

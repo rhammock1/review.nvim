@@ -530,24 +530,36 @@ drafts_key = function(ctx, comment, key)
   return tostring(ctx.toplevel) .. "\n" .. where
 end
 
---- Load the comment's editable message (the pending comment, or a draft reply)
---- into the reply box.
+--- The message <C-e> edits: the pending comment's, or the latest draft reply.
+local function editable(s)
+  if not s.comment then return nil end
+  for i = #s.comment.thread, 1, -1 do
+    local m = s.comment.thread[i]
+    if m.author == "user" and (s.comment.status == "PENDING" or m.draft) then return m end
+  end
+end
+
+local function edit_key(s, m) return drafts_key(s.ctx, nil, "edit " .. s.comment.id .. " " .. m.id) end
+
+--- Load the comment's editable message into the reply box, or an unsaved edit
+--- of it left by a crash.
 local function start_edit(s)
   if not s.comment or not s.on_edit then
     return vim.notify("review: nothing to edit yet; this comment hasn't been saved")
   end
-  local target
-  for i = #s.comment.thread, 1, -1 do
-    local m = s.comment.thread[i]
-    if m.author == "user" and (s.comment.status == "PENDING" or m.draft) then target = m break end
-  end
+  local target = editable(s)
   if not target then return vim.notify("review: posted messages can't be edited") end
   if has_draft(s) then
     return vim.notify("review: save or clear what you've typed first", vim.log.levels.WARN)
   end
   local body = thread.body(target)
   s.editing, s.initial = target.id, vim.trim(body)
-  s.draft_key = drafts_key(s.ctx, nil, "edit " .. s.comment.id .. " " .. target.id)
+  s.draft_key = edit_key(s, target)
+  local saved = drafts.load(s.draft_key)
+  if saved then
+    body = saved
+    vim.notify("review: restored an edit you hadn't saved")
+  end
   local lines = vim.split(body, "\n", { plain = true })
   api.nvim_buf_set_lines(s.input_buf, 0, -1, false, lines)
   api.nvim_win_set_cursor(s.input_win, { #lines, #lines[#lines] })
@@ -691,6 +703,12 @@ local function open(ctx, comment, on_submit, initial, opts)
     end)
   end)
 
+  -- An edit of this comment interrupted by a crash or :q picks up where it was.
+  local target = not restored and s.on_edit and editable(s)
+  if target and drafts.load(edit_key(s, target)) then
+    start_edit(s)
+    restored = true
+  end
   if restored then
     api.nvim_win_set_cursor(s.input_win, { api.nvim_buf_line_count(s.input_buf), 0 })
     vim.cmd("startinsert!")

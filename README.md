@@ -34,7 +34,7 @@ Run `:checkhealth review` if something doesn't work.
    - `<CR>` (normal) or `<C-s>` (insert) saves it as a **pending** draft. The agent ignores drafts.
    - `<C-p>` **posts** it right away and keeps the popup open as a conversation: replies appear as they arrive, and you can keep posting.
    - `q` / `<Esc>` (normal) cancels. Leaving the popup with text in it, or after posting, keeps it open.
-   - `<C-e>` in a popup loads the pending comment (or an unsent draft reply) into the box to edit; `<CR>` saves it, `<C-p>` saves and posts.
+   - `<C-e>` in a popup loads the pending comment (or an unsent draft reply) into the box to edit; `<CR>` saves it, `<C-p>` saves and posts (along with any other unsent replies on that comment). An edit interrupted by a crash comes back when you reopen the comment.
    - `<leader>rS` on a line or selection starts a comment with a ```` ```suggestion ```` block of that code to edit. In an open popup, `<C-g>s` adds one for the commented lines. The thread shows it as a diff, and the agent applies it as the replacement.
 3. `<leader>rs` posts every pending comment, including draft replies.
 4. In Claude Code, say "watch my review comments". The `review-comments` skill runs `review-watch` and replies to each posted comment.

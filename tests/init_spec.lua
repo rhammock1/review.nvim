@@ -769,4 +769,34 @@ describe("review (wiring)", function()
     assert.same({ "typed" }, input())
     assert.truthy(said[1]:find("first", 1, true))
   end)
+
+  it("brings back an edit interrupted by a crash when the popup reopens", function()
+    local drafts = require("review.drafts")
+    drafts.dir = vim.fn.tempname()
+    vim.api.nvim_win_set_cursor(0, { 3, 0 })
+    review.comment()
+    feed("ifirst<Esc><CR>")
+    review.comment()
+    vim.cmd("stopinsert")
+    feed("<C-e>")
+    vim.api.nvim_buf_set_lines(float.state.input_buf, 0, -1, false, { "first, crashme" })
+    vim.api.nvim_exec_autocmds("TextChanged", { buffer = float.state.input_buf })
+    drafts.flush()
+    local s = float.state
+    float.state = nil
+    pcall(vim.api.nvim_del_augroup_by_id, s.augroup)
+    for _, w in ipairs({ s.input_win, s.thread_win }) do pcall(vim.api.nvim_win_close, w, true) end
+    local said, notify = {}, vim.notify
+    vim.notify = function(m) table.insert(said, m) end
+    review.comment()
+    vim.notify = notify
+    assert.same({ "first, crashme" }, input())
+    assert.truthy(said[1] and said[1]:find("restored", 1, true))
+    vim.cmd("stopinsert")
+    feed("<CR>")
+    local c = store.read(current_file()).comments[1]
+    assert.same({ 1, "first, crashme" }, { #c.thread, c.thread[1].body })
+    drafts.flush()
+    assert.same({}, vim.fn.glob(drafts.dir .. "/*.json", false, true))
+  end)
 end)

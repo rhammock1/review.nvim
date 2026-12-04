@@ -75,7 +75,9 @@ function M.current(range)
   end
 
   local ctx
-  local w, view = find_diffview_win(function(win) return win.id == winid end)
+  -- Only while the window still shows Diffview's buffer: gd and friends can
+  -- open another file in the same window.
+  local w, view = find_diffview_win(function(win) return win.id == winid and win.file.bufnr == bufnr end)
   if w then
     local top = view.adapter.ctx.toplevel
     local file = w.file

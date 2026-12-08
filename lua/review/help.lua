@@ -72,7 +72,7 @@ function M.lines()
   local function sign(status) return sg[status] ~= "" and (sg[status] .. " " .. status:lower()) or nil end
   local signs = join(sign("PENDING"), sign("POSTED"), sign("RESPONDED"), sign("RESOLVED"))
   if signs then row(signs, "") end
-  row("· moved?", "Snippet changed; shown at stored line")
+  row("· outdated", "The commented code changed; shown at the stored line")
 
   local width = 0
   for _, r in ipairs(rows) do

@@ -43,7 +43,7 @@ describe("marks", function()
     marks.refresh(buf, r)
     local ms = extmarks()
     assert.equals(2, ms[1][2])
-    assert.equals("💬 2 · agent replied · moved?", ms[1][4].virt_text[1][1])
+    assert.equals("💬 2 · agent replied · outdated", ms[1][4].virt_text[1][1])
   end)
 
   it("resolved hidden", function()

@@ -27,7 +27,7 @@ local function label(c, moved)
     s = s .. " · agent replied"
   end
   if thread.working(c) then s = s .. " · agent working" end
-  if moved then s = s .. " · moved?" end
+  if moved then s = s .. " · outdated" end
   return s
 end
 

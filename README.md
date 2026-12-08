@@ -55,7 +55,7 @@ Run `:checkhealth review` if something doesn't work.
 
 Every line after the first that a comment covers gets a `▎` in its status color, so you can see what you've reviewed. Where comments overlap it shows the status that needs you most. It shares the sign column with plugins like gitsigns (use `signcolumn=auto:2` to see both), and with `signcolumn=number` it takes the place of those line numbers; set `range_bar = false` to turn it off.
 
-`· moved?` after a comment means its saved snippet is no longer in the buffer, so it's pinned to the stored line. Usually that's because the code was changed to address it.
+`· outdated` after a comment means the code it was left on is no longer there, as on GitHub, so it's pinned to the stored line. Usually that's because the code was changed to address it.
 
 ## Keymaps and commands
 

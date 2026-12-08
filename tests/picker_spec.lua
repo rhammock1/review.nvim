@@ -101,8 +101,23 @@ describe("picker", function()
       assert.is_true(wait_for("c_3"))
       -- Typing re-sorts in the background and resets to the top entry; let it
       -- settle before moving.
+      -- Telescope filters as each letter arrives; wait until it has finished
+      -- loading for the whole word, or a late reset undoes the next move.
+      local function loaded_for(text)
+        return lua([[
+          local state = require("telescope.actions.state")
+          local p = state.get_current_picker(vim.api.nvim_get_current_buf())
+          if not p then return false end
+          if not p._rv_watch then
+            p._rv_watch = true
+            p:register_completion_callback(function(picker) picker._rv_loaded = picker:_get_prompt() end)
+          end
+          return p._rv_loaded == ...
+        ]], text)
+      end
+      loaded_for("") -- start listening before typing
       keys("note")
-      assert.is_true(vim.wait(3000, function() return prompt() == "note" and selected() == "c_1" end, 30))
+      assert.is_true(vim.wait(3000, function() return loaded_for("note") == true end, 30))
       -- A filter can reorder entries that match equally well, so use whichever
       -- comment this lands on rather than assuming one.
       keys("<C-p>")

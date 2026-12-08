@@ -35,7 +35,7 @@ describe("marks", function()
     assert.equals("💬 1", ms[1][4].virt_text[1][1])
   end)
 
-  it("agent replied and moved labels", function()
+  it("agent replied and outdated labels", function()
     local r = model.new_review("feat/x", nil, 1)
     r.comments = { comment("RESPONDED", 3, 3, "gone", {
       { id = "m_1", author = "user", body = "q", at = "1" },

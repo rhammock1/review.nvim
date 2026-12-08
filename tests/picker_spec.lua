@@ -89,16 +89,26 @@ describe("picker", function()
     end)
 
     it("showing resolved comments keeps the same one selected, and keeps the filter", function()
+      local function prompt() return (lua([[return vim.api.nvim_get_current_line():gsub("^%S*%s*", "")]])) end
+      local function title() return lua([[
+        local ok, state = pcall(require, "telescope.actions.state")
+        local p = ok and state.get_current_picker(vim.api.nvim_get_current_buf())
+        return p and p.prompt_title or ""
+      ]]) end
       keys("<C-p>")
       assert.is_true(wait_for("c_2"))
       keys("<M-r>")
       assert.is_true(wait_for("c_3"))
-      keys("note<C-p>")
+      -- Typing re-sorts in the background and resets to the top entry; let it
+      -- settle before moving.
+      keys("note")
+      assert.is_true(vim.wait(3000, function() return prompt() == "note" and selected() == "c_1" end, 30))
+      keys("<C-p><C-p>")
       assert.is_true(wait_for("c_4"))
       keys("<M-h>")
-      vim.wait(500)
-      assert.is_true(wait_for("c_4"))
-      assert.equals("note", lua([[return vim.api.nvim_get_current_line():gsub("^%S*%s*", "")]]))
+      -- The reopened list shows resolved ones, "(all)": wait for it, not the old one.
+      assert.is_true(vim.wait(3000, function() return title():find("(all)", 1, true) ~= nil end, 30))
+      assert.is_true(vim.wait(3000, function() return prompt() == "note" and selected() == "c_4" end, 30))
     end)
 
     it("stops placing the cursor once you've changed the prompt", function()

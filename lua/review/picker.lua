@@ -72,13 +72,18 @@ function M.open(review, actions, opts)
     end)
   end
 
+  local placing = opts.select_id ~= nil
   pickers.new({}, {
     default_text = opts.default_text ~= "" and opts.default_text or nil,
     -- Put the cursor back on the comment the user was at. Telescope finishes
     -- loading more than once and resets the selection each time, so do it every
-    -- time until the user changes the prompt.
+    -- time until the user first changes the prompt, and never after.
     on_complete = { function(picker)
-      if not opts.select_id or picker:_get_prompt() ~= (opts.default_text or "") then return end
+      if not placing then return end
+      if picker:_get_prompt() ~= (opts.default_text or "") then
+        placing = false
+        return
+      end
       local index = 0
       for entry in picker.manager:iter() do
         index = index + 1

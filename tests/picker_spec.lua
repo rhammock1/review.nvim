@@ -103,12 +103,18 @@ describe("picker", function()
       -- settle before moving.
       keys("note")
       assert.is_true(vim.wait(3000, function() return prompt() == "note" and selected() == "c_1" end, 30))
-      keys("<C-p><C-p>")
-      assert.is_true(wait_for("c_4"))
+      -- A filter can reorder entries that match equally well, so use whichever
+      -- comment this lands on rather than assuming one.
+      keys("<C-p>")
+      local chosen
+      assert.is_true(vim.wait(3000, function()
+        chosen = selected()
+        return chosen ~= nil and chosen ~= "c_1"
+      end, 30))
       keys("<M-h>")
       -- The reopened list shows resolved ones, "(all)": wait for it, not the old one.
       assert.is_true(vim.wait(3000, function() return title():find("(all)", 1, true) ~= nil end, 30))
-      assert.is_true(vim.wait(3000, function() return prompt() == "note" and selected() == "c_4" end, 30))
+      assert.is_true(vim.wait(3000, function() return prompt() == "note" and selected() == chosen end, 30))
     end)
 
     it("stops placing the cursor once you've changed the prompt", function()

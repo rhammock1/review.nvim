@@ -59,6 +59,12 @@ function M.open(review, actions, opts)
       define_preview = function(self, entry)
         vim.api.nvim_buf_set_lines(self.state.bufnr, 0, -1, false, export.render_comment(entry.value))
         vim.bo[self.state.bufnr].filetype = "markdown"
+        -- Wrap long messages at words. Telescope shows this buffer in its
+        -- preview window only after this returns, and a buffer switch resets
+        -- buffer-local window options, so set them as Telescope does.
+        for _, name in ipairs({ "wrap", "linebreak", "breakindent" }) do
+          vim.wo[self.state.winid][name] = true
+        end
       end,
     }),
     attach_mappings = function(bufnr, map)

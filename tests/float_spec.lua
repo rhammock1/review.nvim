@@ -625,10 +625,11 @@ describe("float", function()
 
   it("stops saying the agent is working once the mark is too old", function()
     local c = reply_thread(1)
-    c.working = os.date("!%Y-%m-%dT%H:%M:%SZ", os.time() - 15 * 60 + 1)
+    -- Three seconds from expiry: room for a slow machine, short enough to wait out.
+    c.working = os.date("!%Y-%m-%dT%H:%M:%SZ", os.time() - 15 * 60 + 3)
     float.open_thread(ctx, c, submit)
     assert.truthy(thread_text():find("working", 1, true))
-    vim.wait(3000, function() return not thread_text():find("working", 1, true) end, 50)
+    vim.wait(6000, function() return not thread_text():find("working", 1, true) end, 50)
     assert.falsy(thread_text():find("working", 1, true))
   end)
 

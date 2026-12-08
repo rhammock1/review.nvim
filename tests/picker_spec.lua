@@ -120,11 +120,12 @@ describe("picker", function()
       assert.is_true(vim.wait(3000, function() return loaded_for("note") == true end, 30))
       -- A filter can reorder entries that match equally well, so use whichever
       -- comment this lands on rather than assuming one.
+      local start = selected()
       keys("<C-p>")
       local chosen
       assert.is_true(vim.wait(3000, function()
         chosen = selected()
-        return chosen ~= nil and chosen ~= "c_1"
+        return chosen ~= nil and chosen ~= start
       end, 30))
       keys("<M-h>")
       -- The reopened list shows resolved ones, "(all)": wait for it, not the old one.
